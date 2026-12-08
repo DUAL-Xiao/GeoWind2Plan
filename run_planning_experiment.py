@@ -72,11 +72,22 @@ def main():
     parser.add_argument("--missions", type=int, default=256, help="number of missions (default 256)")
     parser.add_argument("--mission", type=int, default=None, help="plan only this mission and print it")
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
-    parser.add_argument("--data-dir", default=Path(__file__).resolve().parent / "data")
+    parser.add_argument("--data-dir", default=Path(__file__).resolve().parent / "geowind2plan_data")
+    parser.add_argument("--wind-model", default=None,
+                        help="use the wind predicted by the model runs/<wind-model>/ (see predict_wind.py) instead of "
+                             "wind_predicted.npy of the block")
     parser.add_argument("--out", default=None, help="result file (default: results/<settings>.npy)")
     args = parser.parse_args()
 
-    block = load_block(args.data_dir, args.block, args.wind_speed)
+    predicted_wind_dir = None
+    if args.wind_model is not None:
+        run_dir = Path(__file__).resolve().parent / "runs" / args.wind_model
+        if not run_dir.is_dir():
+            raise SystemExit(f"{run_dir} not found: train the model {args.wind_model} first with train_wind_model.py")
+        predicted_wind_dir = run_dir / "predictions"
+    block = load_block(args.data_dir, args.block, args.wind_speed, predicted_wind_dir)
+    print("predicted wind (Ours): " + ("wind_predicted.npy" if predicted_wind_dir is None
+                                       else f"predictions of the model {args.wind_model}"), flush=True)
     layer = altitude_layer(args.altitude, block["spacing"], block["z_offset"], block["sdf"].shape[1])
 
     if args.mission is not None:
@@ -120,10 +131,13 @@ def main():
         name = f"block_{args.block}_wind_{args.wind_speed:g}ms_altitude_{args.altitude:g}m"
         if args.corridor_width is not None:
             name += f"_corridor_{args.corridor_width:g}"
+        if args.wind_model is not None:
+            name += f"_model_{args.wind_model}"
         args.out = Path("results") / f"{name}.npy"
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     settings = dict(SETTINGS, block=args.block, wind_speed_m_s=args.wind_speed,
                     altitude_m=args.altitude, corridor_width=args.corridor_width,
+                    wind_model=args.wind_model,
                     seed=SEED, **MISSION_SAMPLING)
     np.save(args.out, {"settings": settings, "missions": missions}, allow_pickle=True)
     print(f"saved {len(missions)} missions to {args.out} ({time.time() - t0:.0f} s)")

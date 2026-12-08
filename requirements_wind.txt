@@ -1,0 +1,5 @@
+torch
+numpy
+scipy
+netCDF4
+numba-cuda

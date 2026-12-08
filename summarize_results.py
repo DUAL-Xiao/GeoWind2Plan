@@ -59,6 +59,7 @@ def table(path):
     masks = sector_masks(missions)
     title = (f"Urban block {s['block']}, U = {s['wind_speed_m_s']:g} m/s, altitude {s['altitude_m']:g} m"
              + (f", corridor width {s['corridor_width']:g}" if s["corridor_width"] is not None else "")
+             + (f", wind model {s['wind_model']}" if s.get("wind_model") else "")
              + f"  ({len(missions)} missions)")
     print(f"\n{title}\n" + "-" * len(title))
 
